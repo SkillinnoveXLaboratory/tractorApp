@@ -9,6 +9,7 @@ import { File } from "expo-file-system";
 import { colors, formatDate, money, radius, roleLabel, shadow, space, timeAgo, type } from "../lib/theme";
 import { hasPoint } from "../lib/location";
 import { LocationPicker } from "../components/location";
+import { ChangePasswordSheet } from "./auth";
 import {
   Avatar,
   Badge,
@@ -111,7 +112,8 @@ export function Profile(p) {
   const links = ROLE_LINKS[role] || ROLE_LINKS.farmer;
   const [photoSheet, setPhotoSheet] = useState(false),
     [photoBusy, setPhotoBusy] = useState(""),
-    [picking, setPicking] = useState(false);
+    [picking, setPicking] = useState(false),
+    [changingPassword, setChangingPassword] = useState(false);
   const updateUser = (user) => p.setSession((current) => (current ? { ...current, user: { ...current.user, ...user } } : current));
   const uploadPhoto = async (fromCamera) => {
     setPhotoBusy(fromCamera ? "camera" : "gallery");
@@ -192,11 +194,24 @@ export function Profile(p) {
           onGo={p.go}
           subtitles={{ payouts: "Get paid online straight to your bank", subscription: p.access?.active ? `Active until ${formatDate(p.access.expiresAt)}` : p.access?.required ? "Not active — tap to upgrade" : undefined }}
         />
+        <Text style={styles.groupTitle}>Security</Text>
+        <Card style={styles.group}>
+          <ListRow icon="key-outline" title="Change password" subtitle={p.user?.email} onPress={() => setChangingPassword(true)} last unlocked />
+        </Card>
         <MenuGroup title="Support" links={SUPPORT_LINKS.map(([label, key, icon]) => [label, "info", icon, key])} onGo={p.go} />
         <Button variant="dangerSoft" icon="log-out-outline" block onPress={p.signOut} style={{ marginTop: space.sm }}>
           Sign out
         </Button>
       </Screen>
+      <ChangePasswordSheet
+        visible={changingPassword}
+        token={p.token}
+        onClose={() => setChangingPassword(false)}
+        onChanged={(result) => {
+          p.setSession((current) => (current ? { ...current, token: result.token, user: { ...current.user, ...result.user } } : current));
+          p.notify(result.message, 4000);
+        }}
+      />
       <Sheet visible={photoSheet} title="Profile photo" subtitle="Shown on your dashboard and to people you work with" onClose={() => setPhotoSheet(false)}>
         <Button variant="soft" icon="images-outline" block loading={photoBusy === "gallery"} disabled={!!photoBusy} onPress={() => uploadPhoto(false)}>
           Choose from gallery
