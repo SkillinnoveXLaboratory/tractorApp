@@ -28,6 +28,7 @@ import {
 import { appendPhotos, Gallery, PhotoPicker, Thumb } from "../components/media";
 import { DrawerMenu, NAV_FAB_OFFSET } from "../components/shell";
 import { MonthlyChart } from "../components/charts";
+import { MandiCard } from "./mandi";
 
 const OPEN_ORDER = ["placed", "confirmed", "packed", "out_for_delivery"];
 
@@ -204,6 +205,7 @@ export function ShopHome(p) {
           <QuickAction icon="cube-outline" label="Orders" onPress={() => p.go("orders")} tone="warning" />
           <QuickAction icon="bicycle-outline" label="Delivery team" onPress={() => p.go("team")} tone="success" unlocked />
         </View>
+        <MandiCard token={p.token} go={p.go} style={{ marginTop: space.xxl }} />
         <SectionHeader title="Orders to fulfil" onAction={data.orders.length ? () => p.go("orders") : undefined} style={styles.sectionGap} />
         {res.loading && !ready ? <DataState resource={res} loadingLabel="Loading your shop…" /> : null}
         {ready && !open.length ? (

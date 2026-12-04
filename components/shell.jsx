@@ -47,9 +47,9 @@ export const ALLOWED = {
   farmer: [
     "home", "tractors", "tractor", "booking", "bookings", "bookingDetail", "shop", "product",
     "cart", "checkout", "orders", "orderDetail", "notifications", "wishlist",
-    "profile", "editProfile", "addresses", "paymentMethods", "search", "info", "agriAdvice",
+    "profile", "editProfile", "addresses", "paymentMethods", "search", "info", "agriAdvice", "mandi",
   ],
-  shopkeeper: ["home", "myProducts", "myProductDetail", "orders", "orderDetail", "earnings", "team", "notifications", "subscription", "payouts", "profile", "editProfile", "info"],
+  shopkeeper: ["home", "myProducts", "myProductDetail", "orders", "orderDetail", "earnings", "team", "mandi", "notifications", "subscription", "payouts", "profile", "editProfile", "info"],
   vendor: [
     "home", "tractors", "vendorTractorDetail", "bookings", "bookingDetail", "drivers",
     "notifications", "subscription", "payouts", "profile", "editProfile", "info",
@@ -60,9 +60,9 @@ export const ALLOWED = {
 
 // Screens a vendor/shopkeeper can still use without an active subscription; everything else is locked.
 // The team screen stays open so employers can always verify and pay their workers (adding people still needs Premium).
-export const OPEN_WHEN_LOCKED = ["home", "profile", "editProfile", "subscription", "payouts", "info", "notifications", "drivers", "team"];
+export const OPEN_WHEN_LOCKED = ["home", "profile", "editProfile", "subscription", "payouts", "info", "notifications", "drivers", "team", "mandi"];
 // Screens that never get the lock (they hold the way to pay, account settings and help).
-export const NEVER_LOCKED = ["profile", "editProfile", "subscription", "payouts", "info", "notifications", "drivers", "team"];
+export const NEVER_LOCKED = ["profile", "editProfile", "subscription", "payouts", "info", "notifications", "drivers", "team", "mandi"];
 
 // Floating action buttons sit just above the bottom navigation.
 export const NAV_FAB_OFFSET = NAV_HEIGHT + space.lg;
@@ -119,6 +119,7 @@ const DRAWER_LINKS = {
     ["bookings", "calendar-outline", "My Bookings"],
     ["orders", "cube-outline", "My Orders"],
     ["agriAdvice", "medkit-outline", "Agri Doctor"],
+    ["mandi", "trending-up-outline", "Mandi Rates"],
     ["wishlist", "heart-outline", "Wishlist"],
     ["notifications", "notifications-outline", "Notifications"],
     ["profile", "person-outline", "Profile"],
@@ -139,6 +140,7 @@ const DRAWER_LINKS = {
     ["orders", "cube-outline", "Orders"],
     ["earnings", "wallet-outline", "Earnings"],
     ["team", "bicycle-outline", "Delivery team"],
+    ["mandi", "trending-up-outline", "Mandi Rates"],
     ["subscription", "diamond-outline", "Premium"],
     ["payouts", "card-outline", "Payouts"],
     ["notifications", "notifications-outline", "Notifications"],

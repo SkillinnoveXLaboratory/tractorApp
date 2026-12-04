@@ -12,6 +12,7 @@ import { PremiumBanner, PremiumGate } from "../components/premium";
 import { AppSplash } from "../components/splash";
 import { GetStarted, Login, Register } from "../screens/auth";
 import { AgriAdvice, BookTractor, FarmerHome, TractorDetail, TractorList } from "../screens/farmer";
+import { MandiRates } from "../screens/mandi";
 import { BookingDetail, Bookings } from "../screens/bookings";
 import { Cart, Checkout, GlobalSearch, MarketplaceShop, OrderDetail, Orders, ProductDetail, Wishlist } from "../screens/market";
 import { MyProductDetail, MyProducts, ShopEarnings, ShopHome } from "../screens/shopkeeper";
@@ -395,6 +396,8 @@ function ScreenFor({ name, role, selected, props: p }) {
       return <InfoPage {...p} item={selected} />;
     case "agriAdvice":
       return <AgriAdvice {...p} />;
+    case "mandi":
+      return <MandiRates {...p} item={selected} />;
     case "myProducts":
       return <MyProducts {...p} />;
     case "myProductDetail":

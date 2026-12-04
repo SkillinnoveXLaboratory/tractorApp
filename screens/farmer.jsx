@@ -29,6 +29,7 @@ import { appendPhotos, Gallery, PhotoPicker, Thumb } from "../components/media";
 import { DrawerMenu } from "../components/shell";
 import { LocationField, LocationPicker } from "../components/location";
 import { ProductCard, toMarketplaceProduct, TractorCard } from "../components/cards";
+import { MandiCard } from "./mandi";
 
 const farmImage = require("../assets/images/farm-banner.jpg");
 // farm-banner.jpg is 1120 × 700.
@@ -211,6 +212,7 @@ export function FarmerHome(p) {
           hasLocation={Number.isFinite(p.user?.location?.latitude)}
           onAgriDoctor={() => p.go("agriAdvice")}
         />
+        <MandiCard token={p.token} go={p.go} style={styles.sectionGapSm} />
         {feed.error && !feed.data ? <DataState resource={feed} /> : null}
         <SectionHeader title="Tractors near you" onAction={() => p.go("tractors")} style={styles.sectionGap} />
         {feed.loading && !feed.data ? (
@@ -904,6 +906,7 @@ const styles = StyleSheet.create({
   },
   weatherActionText: { flex: 1, color: colors.primary, fontSize: 14, fontWeight: "700" },
   sectionGap: { marginTop: space.xxl },
+  sectionGapSm: { marginTop: space.lg },
   bleed: { marginHorizontal: -space.lg },
   bleedContent: { paddingHorizontal: space.lg },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: space.md },
