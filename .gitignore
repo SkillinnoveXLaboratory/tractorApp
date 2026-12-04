@@ -51,3 +51,7 @@ keystore.b64
 # Local build/export output and tool state
 .expo-export-*/
 .claude/
+
+# Local notes with credentials — never commit
+email.txt
+*.credentials.txt
