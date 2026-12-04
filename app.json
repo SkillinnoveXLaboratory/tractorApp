@@ -71,7 +71,6 @@
           "microphonePermission": false
         }
       ],
-      "./plugins/withUpiApps",
       "./plugins/withReleaseSigning",
       "./plugins/withReleaseCodeKeep"
     ],

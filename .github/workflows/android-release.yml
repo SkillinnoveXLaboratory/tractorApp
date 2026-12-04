@@ -1,9 +1,10 @@
-# Builds a signed AgroTrack release App Bundle (.aab) for Google Play on GitHub's servers.
+# Builds a signed AgroTrack release on GitHub's servers: an App Bundle (.aab) for Google Play and an APK to install directly.
 #
 # Runs on every push to main, on version tags (v1.2.3), and by hand (Actions → Android release → Run workflow).
 # Signing key comes from repository secrets:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-# Download the AAB from the run's "Artifacts" section and upload it in Play Console; tagged builds are also attached to a GitHub Release.
+# Download from the run's "Artifacts" section: AgroTrack-aab (upload in Play Console) and AgroTrack-apk (install on a phone).
+# Tagged builds are also attached to a GitHub Release.
 
 name: Android release
 
@@ -92,7 +93,7 @@ jobs:
           echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/agrotrack-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/agrotrack-release.jks" >> "$GITHUB_ENV"
 
-      - name: Build signed App Bundle
+      - name: Build signed App Bundle and APK
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -101,7 +102,7 @@ jobs:
           NODE_ENV: production
         run: |
           chmod +x gradlew
-          ./gradlew bundleRelease \
+          ./gradlew bundleRelease assembleRelease \
             -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
             --no-daemon --console=plain
@@ -113,6 +114,10 @@ jobs:
           grep -q "jar verified" verify.txt || { echo "::error::App Bundle signature did not verify"; exit 1; }
           keytool -printcert -jarfile "$AAB" | tee signature.txt
           if grep -q "CN=Android Debug" signature.txt; then echo "::error::App Bundle is signed with the debug key"; exit 1; fi
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs "$APK" | tee apk-signature.txt
+          if grep -q "CN=Android Debug" apk-signature.txt; then echo "::error::APK is signed with the debug key"; exit 1; fi
 
       - name: Name outputs
         run: |
@@ -120,6 +125,7 @@ jobs:
           CODE=$(node -p 'require("./app.json").expo.android.versionCode')
           mkdir -p release
           cp android/app/build/outputs/bundle/release/app-release.aab "release/AgroTrack-$VERSION-$CODE.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "release/AgroTrack-$VERSION-$CODE.apk"
           ls -la release
 
       - name: Upload App Bundle
@@ -129,11 +135,20 @@ jobs:
           path: release/*.aab
           retention-days: 30
 
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgroTrack-apk
+          path: release/*.apk
+          retention-days: 30
+
       - name: Publish GitHub Release (tags only)
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: release/*.aab
+          files: |
+            release/*.aab
+            release/*.apk
           generate_release_notes: true
 
       - name: Clean up signing key

@@ -15,10 +15,11 @@ import { AgriAdvice, BookTractor, FarmerHome, TractorDetail, TractorList } from 
 import { BookingDetail, Bookings } from "../screens/bookings";
 import { Cart, Checkout, GlobalSearch, MarketplaceShop, OrderDetail, Orders, ProductDetail, Wishlist } from "../screens/market";
 import { MyProductDetail, MyProducts, ShopEarnings, ShopHome } from "../screens/shopkeeper";
-import { VendorDrivers, VendorHome, VendorTractorDetail, VendorTractors } from "../screens/vendor";
+import { VendorHome, VendorTractorDetail, VendorTractors } from "../screens/vendor";
 import { DriverEarnings, DriverHome } from "../screens/driver";
 import { Addresses, EditProfile, InfoPage, Notifications, PaymentMethods, Profile, Subscription } from "../screens/account";
 import { Payouts } from "../screens/payouts";
+import { DeliveryDetail, DeliveryHome, DeliveryList, Team, WorkerWallet } from "../screens/team";
 
 const EMPTY_WISH = { products: [], tractors: [] };
 
@@ -346,6 +347,7 @@ function ScreenFor({ name, role, selected, props: p }) {
       if (role === "vendor") return <VendorHome {...p} />;
       if (role === "shopkeeper") return <ShopHome {...p} />;
       if (role === "driver") return <DriverHome {...p} />;
+      if (role === "delivery") return <DeliveryHome {...p} />;
       return <FarmerHome {...p} />;
     case "tractors":
       return role === "vendor" ? <VendorTractors {...p} /> : <TractorList {...p} />;
@@ -366,9 +368,9 @@ function ScreenFor({ name, role, selected, props: p }) {
     case "checkout":
       return <Checkout {...p} />;
     case "orders":
-      return <Orders {...p} />;
+      return role === "delivery" ? <DeliveryList {...p} /> : <Orders {...p} />;
     case "orderDetail":
-      return <OrderDetail {...p} order={selected} />;
+      return role === "delivery" ? <DeliveryDetail {...p} order={selected} /> : <OrderDetail {...p} order={selected} />;
     case "notifications":
       return <Notifications {...p} />;
     case "subscription":
@@ -400,7 +402,10 @@ function ScreenFor({ name, role, selected, props: p }) {
     case "vendorTractorDetail":
       return <VendorTractorDetail {...p} tractor={selected} />;
     case "drivers":
-      return <VendorDrivers {...p} />;
+    case "team":
+      return <Team {...p} />;
+    case "wallet":
+      return <WorkerWallet {...p} />;
     default:
       return <FarmerHome {...p} />;
   }

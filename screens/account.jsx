@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Linking from "expo-linking";
-import * as WebBrowser from "expo-web-browser";
 import { apiRequest } from "../lib/api";
-import { inAppCheckoutAvailable, payInApp } from "../lib/cashfree";
+import { confirmWithServer, openCheckout } from "../lib/pay";
 import { useResource } from "../lib/hooks";
 import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
@@ -47,6 +46,7 @@ const ROLE_LINKS = {
     account: [
       ["My products", "myProducts", "pricetags-outline"],
       ["Orders", "orders", "cube-outline"],
+      ["Delivery team", "team", "bicycle-outline"],
     ],
     preferences: [
       ["Premium plan", "subscription", "diamond-outline"],
@@ -67,7 +67,11 @@ const ROLE_LINKS = {
     ],
   },
   driver: {
-    account: [["My jobs", "bookings", "car-outline"]],
+    account: [["My jobs", "bookings", "car-outline"], ["Earnings", "earnings", "trending-up-outline"], ["Wallet & payout details", "wallet", "wallet-outline"]],
+    preferences: [["Notifications", "notifications", "notifications-outline"]],
+  },
+  delivery: {
+    account: [["My deliveries", "orders", "bicycle-outline"], ["Earnings", "earnings", "trending-up-outline"], ["Wallet & payout details", "wallet", "wallet-outline"]],
     preferences: [["Notifications", "notifications", "notifications-outline"]],
   },
 };
@@ -597,11 +601,10 @@ const PREMIUM_PITCH = {
   vendor: "List your tractors for nearby farmers, accept bookings, add drivers and track every job.",
   shopkeeper: "Sell in the Anaj Mandi marketplace, receive orders, verify payments and track earnings.",
 };
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const daysLeft = (date) => Math.max(0, Math.ceil((new Date(date).getTime() - Date.now()) / 86400000));
 
-// Premium for vendors and shopkeepers. Plans and prices come from the server; payment runs on Cashfree's
-// hosted checkout in a browser tab, and the server confirms it with Cashfree before unlocking anything.
+// Premium for vendors and shopkeepers. Plans and prices come from the server; payment runs on Razorpay Checkout
+// in an in-app browser tab, and the server confirms it with Razorpay before unlocking anything.
 export function Subscription(p) {
   const role = p.user?.role;
   const res = useResource(p.token, async () => {
@@ -633,18 +636,9 @@ export function Subscription(p) {
     try {
       const returnUrl = Linking.createURL("subscription");
       const checkout = await apiRequest("/subscription/checkout", { method: "POST", token: p.token, body: { plan: chosen.id, returnUrl } });
-      // Cashfree's in-app payment sheet; the hosted page in a browser tab where the native SDK isn't built in.
-      if (inAppCheckoutAvailable && checkout.paymentSessionId) {
-        await payInApp({ sessionId: checkout.paymentSessionId, orderId: checkout.orderId, environment: checkout.environment });
-      } else {
-        await WebBrowser.openAuthSessionAsync(checkout.checkoutUrl, returnUrl);
-      }
-      // Never trust the phone: the server asks Cashfree. A payment that is still settling gets one more check.
-      let result = await apiRequest("/subscription/verify", { method: "POST", token: p.token, body: { orderId: checkout.orderId } });
-      if (result.status === "created") {
-        await wait(2500);
-        result = await apiRequest("/subscription/verify", { method: "POST", token: p.token, body: { orderId: checkout.orderId } });
-      }
+      await openCheckout(checkout.checkoutUrl, returnUrl);
+      // Never trust the phone: the server asks Razorpay.
+      const result = await confirmWithServer(() => apiRequest("/subscription/verify", { method: "POST", token: p.token, body: { orderId: checkout.orderId } }));
       if (result.access) p.setAccess?.(result.access);
       p.notify(result.status === "created" ? "Payment not completed. If money was taken, Premium unlocks automatically in a few minutes." : result.message, 4500);
       res.reload();
@@ -744,9 +738,9 @@ export function Subscription(p) {
 
         <View style={styles.trustRow}>
           <Icon name="shield-checkmark-outline" size={16} color={colors.muted} />
-          <Text style={[type.meta, { flex: 1 }]}>Secure payment by Cashfree · UPI, cards, net banking and wallets</Text>
+          <Text style={[type.meta, { flex: 1 }]}>Secure payment by Razorpay · UPI, cards, net banking and wallets</Text>
         </View>
-        {res.data?.sandbox ? <Notice tone="warning" icon="flask-outline" title="Test mode" text="Payments use Cashfree's sandbox. No real money is charged." style={{ marginTop: space.sm }} /> : null}
+        {res.data?.sandbox ? <Notice tone="warning" icon="flask-outline" title="Test mode" text="Payments use Razorpay's test mode. No real money is charged." style={{ marginTop: space.sm }} /> : null}
 
         {res.data?.payments?.length ? (
           <>

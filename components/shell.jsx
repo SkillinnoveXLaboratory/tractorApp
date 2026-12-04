@@ -34,6 +34,12 @@ export const TABS = {
     ["earnings", "wallet", "Earnings"],
     ["profile", "person", "Profile"],
   ],
+  delivery: [
+    ["home", "home", "Home"],
+    ["orders", "bicycle", "Deliveries"],
+    ["earnings", "wallet", "Earnings"],
+    ["profile", "person", "Profile"],
+  ],
 };
 
 // Screens each role may open. Anything else falls back to Home.
@@ -43,18 +49,20 @@ export const ALLOWED = {
     "cart", "checkout", "orders", "orderDetail", "notifications", "wishlist",
     "profile", "editProfile", "addresses", "paymentMethods", "search", "info", "agriAdvice",
   ],
-  shopkeeper: ["home", "myProducts", "myProductDetail", "orders", "orderDetail", "earnings", "notifications", "subscription", "payouts", "profile", "editProfile", "info"],
+  shopkeeper: ["home", "myProducts", "myProductDetail", "orders", "orderDetail", "earnings", "team", "notifications", "subscription", "payouts", "profile", "editProfile", "info"],
   vendor: [
     "home", "tractors", "vendorTractorDetail", "bookings", "bookingDetail", "drivers",
     "notifications", "subscription", "payouts", "profile", "editProfile", "info",
   ],
-  driver: ["home", "bookings", "bookingDetail", "earnings", "notifications", "profile", "editProfile", "info"],
+  driver: ["home", "bookings", "bookingDetail", "earnings", "wallet", "notifications", "profile", "editProfile", "info"],
+  delivery: ["home", "orders", "orderDetail", "earnings", "wallet", "notifications", "profile", "editProfile", "info"],
 };
 
 // Screens a vendor/shopkeeper can still use without an active subscription; everything else is locked.
-export const OPEN_WHEN_LOCKED = ["home", "profile", "editProfile", "subscription", "payouts", "info", "notifications"];
+// The team screen stays open so employers can always verify and pay their workers (adding people still needs Premium).
+export const OPEN_WHEN_LOCKED = ["home", "profile", "editProfile", "subscription", "payouts", "info", "notifications", "drivers", "team"];
 // Screens that never get the lock (they hold the way to pay, account settings and help).
-export const NEVER_LOCKED = ["profile", "editProfile", "subscription", "payouts", "info", "notifications"];
+export const NEVER_LOCKED = ["profile", "editProfile", "subscription", "payouts", "info", "notifications", "drivers", "team"];
 
 // Floating action buttons sit just above the bottom navigation.
 export const NAV_FAB_OFFSET = NAV_HEIGHT + space.lg;
@@ -130,6 +138,7 @@ const DRAWER_LINKS = {
     ["myProducts", "pricetags-outline", "My Products"],
     ["orders", "cube-outline", "Orders"],
     ["earnings", "wallet-outline", "Earnings"],
+    ["team", "bicycle-outline", "Delivery team"],
     ["subscription", "diamond-outline", "Premium"],
     ["payouts", "card-outline", "Payouts"],
     ["notifications", "notifications-outline", "Notifications"],
@@ -139,6 +148,15 @@ const DRAWER_LINKS = {
     ["home", "home-outline", "Dashboard"],
     ["bookings", "car-outline", "My Jobs"],
     ["earnings", "wallet-outline", "Earnings"],
+    ["wallet", "cash-outline", "Wallet"],
+    ["notifications", "notifications-outline", "Notifications"],
+    ["profile", "person-outline", "Profile"],
+  ],
+  delivery: [
+    ["home", "home-outline", "Dashboard"],
+    ["orders", "bicycle-outline", "My Deliveries"],
+    ["earnings", "wallet-outline", "Earnings"],
+    ["wallet", "cash-outline", "Wallet"],
     ["notifications", "notifications-outline", "Notifications"],
     ["profile", "person-outline", "Profile"],
   ],

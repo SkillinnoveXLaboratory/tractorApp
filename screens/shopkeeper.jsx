@@ -202,6 +202,7 @@ export function ShopHome(p) {
           <QuickAction icon="add-circle-outline" label="Add product" onPress={() => setAdding(true)} />
           <QuickAction icon="pricetags-outline" label="My products" onPress={() => p.go("myProducts")} tone="violet" />
           <QuickAction icon="cube-outline" label="Orders" onPress={() => p.go("orders")} tone="warning" />
+          <QuickAction icon="bicycle-outline" label="Delivery team" onPress={() => p.go("team")} tone="success" unlocked />
         </View>
         <SectionHeader title="Orders to fulfil" onAction={data.orders.length ? () => p.go("orders") : undefined} style={styles.sectionGap} />
         {res.loading && !ready ? <DataState resource={res} loadingLabel="Loading your shop…" /> : null}

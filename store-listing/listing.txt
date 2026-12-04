@@ -1,0 +1,40 @@
+APP NAME
+AgroTrack
+
+SHORT DESCRIPTION
+Book tractors near your farm, buy farm supplies and get crop advice in one app.
+
+FULL DESCRIPTION
+AgroTrack brings tractor booking, a farm marketplace and crop advice together in one simple app for farmers, tractor owners and agri shops.
+
+FOR FARMERS
+• Book a tractor near you – see tractors whose service area reaches your farm, check the price per acre and pick a date.
+• Track every booking – accepted, driver assigned, on the way, work in progress and completed.
+• Anaj Mandi marketplace – buy seeds, fertiliser, tools and other farm products from local shops, with delivery to your address.
+• Pay your way – pay online securely with UPI, card or net banking, or pay cash or UPI on delivery.
+• Agri Doctor – send photos of a crop or soil problem and get advice on what to do next.
+• Local weather and distances based on your farm location.
+
+FOR TRACTOR OWNERS (VENDORS)
+• List your tractors with photos, rate per acre and service area.
+• Accept booking requests and assign your own drivers.
+• Follow every job from start to finish.
+• Receive online payments straight to your bank account or UPI.
+
+FOR DRIVERS
+• See the jobs assigned to you, navigate to the farm and update the job status step by step.
+• Track your completed jobs and earnings.
+
+FOR AGRI SHOPS (SHOPKEEPERS)
+• Sell your products in the Anaj Mandi marketplace.
+• Manage orders from confirmation to delivery.
+• Track payments and earnings in one place.
+
+SAFE AND SECURE
+• Online payments are processed securely by Razorpay.
+• Paid bookings and orders are refunded automatically if they are cancelled.
+• Your bank details are never shown in full, and you control your location permission.
+
+Premium plans are available for tractor owners and shopkeepers to list and manage their business. Farmers and drivers use AgroTrack free of charge.
+
+Questions or feedback? Write to us at support@skillinnovex.in.

@@ -206,7 +206,7 @@ export function Register({ onComplete, onBack }) {
               autoComplete="name"
               style={{ marginTop: space.md }}
             />
-            <Text style={styles.driverNote}>Drivers are added by their Vendor and sign in with the details they receive.</Text>
+            <Text style={styles.driverNote}>Drivers and delivery partners are added by their vendor or shop and sign in with the details they receive.</Text>
           </>
         ) : null}
         {step === 2 ? (

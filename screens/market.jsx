@@ -28,6 +28,7 @@ import {
 } from "../components/ui";
 import { Gallery, Thumb } from "../components/media";
 import { addToCart, MAX_QTY, ProductCard, toMarketplaceProduct, TractorCard } from "../components/cards";
+import { AssignWorker, WORKER_KIND } from "../components/assign";
 
 
 const cartCount = (cart) => cart.reduce((sum, line) => sum + line.qty, 0);
@@ -342,7 +343,7 @@ export function Checkout(p) {
         const ids = group.lines.map((line) => line.id);
         remaining = remaining.filter((line) => !ids.includes(line.id));
         let order = result.order;
-        // Online: the order reaches the shop only after Cashfree confirms the payment.
+        // Online: the order reaches the shop only after Razorpay confirms the payment.
         if (result.payment) {
           const paid = await completeOnlinePayment({ token: p.token, checkout: result.payment, returnUrl });
           if (paid.order) order = paid.order;
@@ -679,7 +680,11 @@ export function OrderDetail(p) {
   const isSeller = String(sellerIdOf(current)) === String(p.user?.id);
   const cancelled = current.status === "cancelled";
   const index = ORDER_STEPS.findIndex(([key]) => key === current.status);
-  const next = isSeller && !cancelled && index >= 0 ? ORDER_STEPS[index + 1]?.[0] : null;
+  // With a delivery partner assigned, only the partner marks it picked up and delivered.
+  const partner = current.deliveryPartner && typeof current.deliveryPartner === "object" ? current.deliveryPartner : null;
+  const stepAfter = isSeller && !cancelled && index >= 0 ? ORDER_STEPS[index + 1]?.[0] : null;
+  const next = current.deliveryPartner && ["out_for_delivery", "delivered"].includes(stepAfter) ? null : stepAfter;
+  const canAssignPartner = isSeller && ["confirmed", "packed"].includes(current.status);
   const canCancel = isSeller && ["placed", "confirmed"].includes(current.status);
   const paid = current.paymentStatus === "received";
   const isOnline = current.paymentMethod === "online";
@@ -699,7 +704,7 @@ export function OrderDetail(p) {
         ? { label: "Awaiting payment", tone: "warning", icon: "hourglass-outline" }
         : { label: "Due on delivery", tone: "neutral", icon: "time-outline" };
   const hasFooter = !!(next || canCancel || canVerify || buyerMustPay);
-  const keepPeople = (order) => setCurrent((old) => ({ ...order, buyer: typeof order.buyer === "object" ? order.buyer : old.buyer, seller: typeof order.seller === "object" ? order.seller : old.seller }));
+  const keepPeople = (order) => setCurrent((old) => ({ ...order, buyer: typeof order.buyer === "object" ? order.buyer : old.buyer, seller: typeof order.seller === "object" ? order.seller : old.seller, deliveryPartner: order.deliveryPartner && typeof order.deliveryPartner !== "object" ? old.deliveryPartner : order.deliveryPartner }));
   // Buyer finishes (or retries) the online payment for an unpaid order.
   const payNow = async () => {
     setBusy("pay");
@@ -731,7 +736,7 @@ export function OrderDetail(p) {
     setBusy(status);
     try {
       const result = await apiRequest(`/orders/${current._id}/status`, { method: "PATCH", token: p.token, body: { status } });
-      setCurrent((old) => ({ ...result.order, buyer: old.buyer, seller: old.seller }));
+      keepPeople(result.order);
       p.notify(status === "cancelled" && isOnline && paid ? "Order cancelled. The buyer is refunded automatically." : `Order ${statusInfo(status).label.toLowerCase()}`);
     } catch (e) {
       p.notify(e.message);
@@ -740,6 +745,21 @@ export function OrderDetail(p) {
     }
   };
   const counterpart = isSeller ? current.buyer : current.seller;
+  // Shop gives the order to one of its delivery partners with the pay for this delivery (or takes it back).
+  const assignPartner = async (partnerId, pay) => {
+    setBusy(partnerId ? `assign:${partnerId}` : "unassign");
+    try {
+      const result = await apiRequest(`/orders/${current._id}/delivery`, { method: "PATCH", token: p.token, body: { partnerId, pay } });
+      keepPeople(result.order);
+      p.notify(result.message, 3500);
+      return true;
+    } catch (e) {
+      p.notify(e.message);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  };
   return (
     <>
       <Header title={`Order #${shortId(current._id)}`} subtitle={formatDate(current.createdAt)} onBack={p.back} />
@@ -798,6 +818,14 @@ export function OrderDetail(p) {
           {!isSeller && isOnline && paid && !refundStatus && !cancelled ? (
             <Text style={[type.meta, { marginTop: space.sm }]}>Refunded automatically if the seller cancels this order.</Text>
           ) : null}
+          {isSeller && current.collection?.method ? (
+            <Notice
+              icon={current.collection.method === "none" ? "alert-circle-outline" : "cash-outline"}
+              tone={current.collection.method === "none" ? "danger" : "info"}
+              text={current.collection.method === "none" ? `${partner?.fullName || "Your delivery partner"} says the customer didn’t pay at delivery.` : `${partner?.fullName || "Your delivery partner"} collected ${money(current.collection.amount)} by ${current.collection.method === "upi" ? `UPI (ref ${current.collection.reference})` : "cash"}.`}
+              style={{ marginTop: space.md, marginBottom: 0 }}
+            />
+          ) : null}
           {canVerify && current.status === "delivered" ? (
             <Notice icon="hourglass-outline" tone="warning" text="Delivered. Verify the payment once you have received it so it counts in your earnings." style={{ marginTop: space.md, marginBottom: 0 }} />
           ) : null}
@@ -806,6 +834,32 @@ export function OrderDetail(p) {
           <Text style={[type.overline, { marginBottom: space.sm }]}>Delivery address</Text>
           <Text style={[type.body, { color: colors.text }]}>{current.deliveryAddress || "—"}</Text>
         </Card>
+        {canAssignPartner ? (
+          <AssignWorker
+            token={p.token}
+            kind={WORKER_KIND.shopkeeper}
+            current={current.deliveryPartner}
+            currentPay={current.deliveryPay}
+            busy={busy}
+            go={p.go}
+            onAssign={assignPartner}
+            onUnassign={() => assignPartner(null)}
+          />
+        ) : null}
+        {partner && !canAssignPartner ? (
+          <Card style={styles.party}>
+            <Avatar name={partner.fullName} uri={partner.avatarUrl} tone="violet" />
+            <View style={{ flex: 1 }}>
+              <Text style={type.overline}>Delivery partner</Text>
+              <Text style={type.cardTitle}>{partner.fullName}</Text>
+              {partner.mobile ? <Text style={type.meta}>{partner.mobile}</Text> : null}
+              {isSeller && current.deliveryPay != null ? <Text style={type.meta}>Pay for this delivery: {money(current.deliveryPay)}</Text> : null}
+            </View>
+          </Card>
+        ) : null}
+        {isSeller && current.deliveryPartner && current.status === "packed" ? (
+          <Notice icon="bicycle-outline" text={`${partner?.fullName || "Your delivery partner"} marks it picked up and delivered from their app.`} />
+        ) : null}
         {counterpart?.fullName ? (
           <Card style={styles.party}>
             <Avatar name={counterpart.fullName} uri={counterpart.avatarUrl} />

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest } from "../lib/api";
 import { useResource } from "../lib/hooks";
-import { acres, colors, formatDate, money, radius, shadow, space, type } from "../lib/theme";
+import { acres, colors, formatDate, money, radius, shadow, shortId, space, type } from "../lib/theme";
 import {
   Avatar,
   Card,
@@ -21,6 +21,7 @@ import { Thumb } from "../components/media";
 import { MonthlyChart } from "../components/charts";
 import { DrawerMenu } from "../components/shell";
 import { BookingCard } from "./bookings";
+import { WalletCard } from "./team";
 
 const ACTIVE = ["assigned", "on_the_way", "in_progress"];
 const NEXT_STEP = {
@@ -137,9 +138,12 @@ const PERIODS = [
   ["all", "All time"],
 ];
 
-// Driver earnings: a fixed pay per completed job, set by TractorApp and recorded on each job when it
-// completes. Every figure is calculated by the server (GET /api/earnings); the phone only sends its time zone.
+// Worker earnings (drivers and delivery partners): the pay their employer set for each job, counted once the job is
+// completed / delivered. Every figure is calculated by the server (GET /api/earnings); the phone only sends its time zone.
 export function DriverEarnings(p) {
+  const delivery = p.user?.role === "delivery";
+  const noun = delivery ? "delivery" : "job";
+  const nouns = delivery ? "deliveries" : "jobs";
   const [period, setPeriod] = useState("month");
   const tz = new Date().getTimezoneOffset();
   const res = useResource(`${p.token}:${period}`, () => apiRequest(`/earnings?period=${period}&tz=${tz}`, { token: p.token }));
@@ -151,44 +155,74 @@ export function DriverEarnings(p) {
   const stale = ready && data.period !== period;
   return (
     <>
-      <Header title="Earnings" subtitle={ready ? `${money(data.payPerJob)} for each completed job` : "Your pay for completed jobs"} onBack={p.isTab ? undefined : p.back} />
+      <Header title="Earnings" subtitle={`Your pay for ${delivery ? "delivered orders" : "completed jobs"}, set by your employer`} onBack={p.isTab ? undefined : p.back} />
       <Screen tab={p.isTab} onRefresh={res.reload} refreshing={res.loading && ready}>
         <View style={[styles.earnHero, stale && { opacity: 0.6 }]}>
           <View style={styles.earnHeroGlow} />
           <Text style={styles.earnHeroLabel}>Earned {periodLabel}</Text>
           <Text style={styles.earnHeroValue}>{ready ? money(s.total) : "—"}</Text>
           <Text style={styles.earnHeroMeta}>
-            {ready ? `From ${s.jobs} completed job${s.jobs === 1 ? "" : "s"}` : "Loading your earnings…"}
+            {ready ? `From ${s.jobs} ${delivery ? "delivered order" : "completed job"}${s.jobs === 1 ? "" : "s"}` : "Loading your earnings…"}
           </Text>
           <View style={styles.earnHeroDivider} />
           <View style={styles.between}>
             <View style={styles.pendingRow}>
               <Icon name="time-outline" size={16} color="#FDE68A" />
-              <Text style={styles.earnHeroMeta}>Due when active jobs finish</Text>
+              <Text style={styles.earnHeroMeta}>Due when active {nouns} finish</Text>
             </View>
             <Text style={styles.pendingValue}>{ready ? money(s.inProgressTotal) : "—"}</Text>
           </View>
         </View>
+        <WalletCard token={p.token} go={p.go} />
         <Segmented options={PERIODS} value={period} onChange={setPeriod} style={{ marginTop: space.lg }} />
         {res.error && !ready ? <DataState resource={res} /> : null}
         <View style={[styles.statGrid, stale && { opacity: 0.6 }]}>
-          <StatTile label="Jobs completed" value={ready ? s.jobs : "—"} icon="checkmark-done-outline" tone="success" />
-          <StatTile label="Average per job" value={ready ? money(s.average) : "—"} icon="trending-up-outline" tone="primary" />
-          <StatTile label="Acres covered" value={ready ? Number(s.acres || 0).toLocaleString("en-IN", { maximumFractionDigits: 1 }) : "—"} icon="leaf-outline" tone="violet" />
-          <StatTile label="Active jobs" value={ready ? s.activeJobs : "—"} icon="car-outline" tone="warning" />
+          <StatTile label={delivery ? "Delivered" : "Jobs completed"} value={ready ? s.jobs : "—"} icon="checkmark-done-outline" tone="success" />
+          <StatTile label={`Average per ${noun}`} value={ready ? money(s.average) : "—"} icon="trending-up-outline" tone="primary" />
+          {delivery ? null : <StatTile label="Acres covered" value={ready ? Number(s.acres || 0).toLocaleString("en-IN", { maximumFractionDigits: 1 }) : "—"} icon="leaf-outline" tone="violet" />}
+          <StatTile label={`Active ${nouns}`} value={ready ? s.activeJobs : "—"} icon={delivery ? "bicycle-outline" : "car-outline"} tone="warning" />
         </View>
-        {ready && s.lifetimeJobs ? <MonthlyChart months={data.months || []} noun="job" /> : null}
-        <SectionHeader title="Job earnings" style={styles.sectionGap} />
+        {ready && s.lifetimeJobs ? <MonthlyChart months={data.months || []} noun={noun} /> : null}
+        <SectionHeader title={delivery ? "Delivery earnings" : "Job earnings"} style={styles.sectionGap} />
         {res.loading && !ready ? <DataState resource={res} loadingLabel="Loading your earnings…" /> : null}
         {ready && !stale && !jobs.length ? (
           <EmptyState
             compact
             icon="wallet-outline"
-            title={s.lifetimeJobs ? `No completed jobs ${periodLabel}` : "No earnings yet"}
-            text={s.lifetimeJobs ? "Switch to All time to see earlier jobs." : "Finish a job and your pay for it will appear here."}
+            title={s.lifetimeJobs ? `No ${delivery ? "deliveries" : "completed jobs"} ${periodLabel}` : "No earnings yet"}
+            text={s.lifetimeJobs ? `Switch to All time to see earlier ${nouns}.` : `Finish a ${noun} and your pay for it will appear here.`}
           />
         ) : null}
-        {jobs.map((job) => (
+        {delivery
+          ? jobs.map((order) => (
+              <Card key={order._id} onPress={() => p.go("orderDetail", order)} style={[styles.jobRow, stale && { opacity: 0.6 }]}>
+                <Thumb uri={order.items?.[0]?.image} style={styles.jobThumb} icon="cube-outline" />
+                <View style={{ flex: 1 }}>
+                  <View style={styles.between}>
+                    <Text style={[type.cardTitle, { flex: 1 }]} numberOfLines={1}>
+                      Order #{shortId(order._id)}
+                    </Text>
+                    <Text style={styles.jobAmount}>+{money(order.deliveryPay)}</Text>
+                  </View>
+                  <View style={styles.jobMeta}>
+                    <Icon name="checkmark-circle" size={13} color={colors.success} />
+                    <Text style={type.meta}>Delivered {formatDate(order.completedAt)}</Text>
+                  </View>
+                  <View style={styles.jobMeta}>
+                    <Icon name="location-outline" size={13} color={colors.subtle} />
+                    <Text style={[type.meta, { flex: 1 }]} numberOfLines={1}>
+                      {order.deliveryAddress}
+                    </Text>
+                  </View>
+                  <Text style={[type.meta, styles.jobCalc]}>
+                    {order.buyer?.fullName ? `To ${order.buyer.fullName}` : ""}
+                    {order.seller?.fullName ? ` · from ${order.seller.fullName}` : ""}
+                  </Text>
+                </View>
+              </Card>
+            ))
+          : null}
+        {(delivery ? [] : jobs).map((job) => (
           <Card key={job._id} onPress={() => p.go("bookingDetail", job)} style={[styles.jobRow, stale && { opacity: 0.6 }]}>
             <Thumb uri={job.tractorSnapshot?.image} style={styles.jobThumb} icon="construct-outline" />
             <View style={{ flex: 1 }}>

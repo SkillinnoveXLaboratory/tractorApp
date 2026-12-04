@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Animated, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, Image, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { apiRequest } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { completeOnlinePayment, paymentMessage, payReturnUrl } from "../lib/pay";
@@ -14,16 +14,14 @@ import {
   Header,
   Icon,
   KeyValue,
-  ListRow,
-  LoadingState,
   Notice,
   Screen,
-  SectionHeader,
   StatusBadge,
   StickyFooter,
 } from "../components/ui";
 import { Thumb } from "../components/media";
 import { formatKm, hasPoint } from "../lib/location";
+import { AssignWorker, WORKER_KIND } from "../components/assign";
 
 const miniTractor = require("../assets/images/mini-tractor.png");
 
@@ -270,19 +268,15 @@ function PaymentCard({ booking, role }) {
 
 export function BookingDetail(p) {
   const [current, setCurrent] = useState(p.booking || {}),
-    [changingDriver, setChangingDriver] = useState(false),
     [busy, setBusy] = useState("");
   const role = p.user?.role;
   const status = current.status || "pending";
   const vendorCanAssign = role === "vendor" && ["accepted", "assigned"].includes(status);
-  const drivers = useResource(vendorCanAssign ? `${p.token}:drivers` : "none", async () =>
-    vendorCanAssign ? (await apiRequest("/drivers", { token: p.token })).drivers || [] : [],
-  );
   const keepPeople = (next) => ({
     ...next,
     farmer: typeof next.farmer === "object" ? next.farmer : current.farmer,
     vendor: typeof next.vendor === "object" ? next.vendor : current.vendor,
-    driver: next.driver && typeof next.driver !== "object" ? (drivers.data || []).find((d) => d._id === next.driver) || current.driver : next.driver,
+    driver: next.driver && typeof next.driver !== "object" ? current.driver : next.driver,
   });
   const setStatus = async (next, message) => {
     setBusy(next);
@@ -296,20 +290,22 @@ export function BookingDetail(p) {
       setBusy("");
     }
   };
-  const assign = async (driverId) => {
-    setBusy(`driver:${driverId}`);
+  // The vendor sets this job's pay when assigning (pre-filled with the suggested amount).
+  const assign = async (driverId, pay) => {
+    setBusy(`assign:${driverId}`);
     try {
-      const result = await apiRequest(`/bookings/${current._id}/driver`, { method: "PATCH", token: p.token, body: { driverId } });
+      const result = await apiRequest(`/bookings/${current._id}/driver`, { method: "PATCH", token: p.token, body: { driverId, pay } });
       setCurrent(keepPeople(result.booking));
-      setChangingDriver(false);
-      p.notify("Driver assigned");
+      p.notify(`Driver assigned · pay ${money(pay)}`);
+      return true;
     } catch (e) {
       p.notify(e.message);
+      return false;
     } finally {
       setBusy("");
     }
   };
-  // Farmer pays online once the vendor accepts; the server confirms it with Cashfree before anything changes.
+  // Farmer pays online once the vendor accepts; the server confirms it with Razorpay before anything changes.
   const pay = async () => {
     setBusy("pay");
     try {
@@ -332,7 +328,6 @@ export function BookingDetail(p) {
     </Button>
   ) : null;
   const driver = current.driver && typeof current.driver === "object" ? current.driver : null;
-  const showPicker = vendorCanAssign && (!current.driver || changingDriver);
   const cancelled = status === "cancelled";
 
   let footer = null;
@@ -415,6 +410,7 @@ export function BookingDetail(p) {
           <KeyValue label="Farm location" value={current.farmLocation || "—"} />
           {Number.isFinite(current.distanceKm) ? <KeyValue label="Distance from tractor" value={formatKm(current.distanceKm)} /> : null}
           {current.tractorSnapshot?.pricePerAcre ? <KeyValue label="Rate" value={`${money(current.tractorSnapshot.pricePerAcre)} / acre`} /> : null}
+          {role !== "farmer" && current.driver && current.driverPay != null ? <KeyValue label={role === "driver" ? "Your pay for this job" : "Driver pay"} value={money(current.driverPay)} /> : null}
           <KeyValue label="Amount" value={money(current.amount)} strong last />
         </Card>
         <PaymentCard booking={current} role={role} />
@@ -436,54 +432,15 @@ export function BookingDetail(p) {
           <Notice icon="time-outline" tone="warning" text="A driver will be assigned after the vendor accepts your booking." />
         ) : null}
         {vendorCanAssign ? (
-          <>
-            <SectionHeader
-              title={current.driver ? "Assigned driver" : "Assign a driver"}
-              actionLabel={showPicker ? undefined : "Change"}
-              onAction={showPicker ? undefined : () => setChangingDriver(true)}
-              style={{ marginTop: space.md }}
-            />
-            {showPicker ? (
-              <Card style={{ padding: 0, overflow: "hidden" }}>
-                {drivers.loading && !drivers.data ? <LoadingState label="Loading your drivers…" /> : null}
-                {drivers.data && !drivers.data.length ? (
-                  <View style={{ padding: space.lg }}>
-                    <Text style={type.body}>You haven’t added any drivers yet.</Text>
-                    <Button variant="soft" size="sm" icon="person-add-outline" onPress={() => p.go("drivers")} style={{ marginTop: space.md, alignSelf: "flex-start" }}>
-                      Add a driver
-                    </Button>
-                  </View>
-                ) : null}
-                {(drivers.data || []).map((item, index, all) => {
-                  const selected = String(current.driver?._id || current.driver) === item._id;
-                  return (
-                    <ListRow
-                      key={item._id}
-                      icon="person-outline"
-                      title={item.fullName}
-                      subtitle={item.mobile}
-                      last={index === all.length - 1 && !changingDriver}
-                      onPress={selected || busy ? undefined : () => assign(item._id)}
-                      right={
-                        busy === `driver:${item._id}` ? (
-                          <Text style={type.meta}>Assigning…</Text>
-                        ) : selected ? (
-                          <Icon name="checkmark-circle" size={22} color={colors.success} />
-                        ) : (
-                          <Text style={styles.assignText}>Assign</Text>
-                        )
-                      }
-                    />
-                  );
-                })}
-                {changingDriver ? (
-                  <Pressable style={styles.cancelRow} onPress={() => setChangingDriver(false)} accessibilityRole="button">
-                    <Text style={styles.cancelText}>Keep current driver</Text>
-                  </Pressable>
-                ) : null}
-              </Card>
-            ) : null}
-          </>
+          <AssignWorker
+            token={p.token}
+            kind={WORKER_KIND.vendor}
+            current={current.driver}
+            currentPay={current.driverPay}
+            busy={busy}
+            go={p.go}
+            onAssign={assign}
+          />
         ) : null}
       </Screen>
       {footer ? <StickyFooter>{footer}</StickyFooter> : null}
@@ -532,9 +489,6 @@ const styles = StyleSheet.create({
   stopLabel: { fontSize: 10, color: colors.subtle, textAlign: "center", marginTop: 5, lineHeight: 12, fontWeight: "600" },
   stopLabelOn: { color: colors.primary, fontWeight: "800" },
   personCard: { flexDirection: "row", alignItems: "center", gap: space.md },
-  assignText: { color: colors.primary, fontSize: 14, fontWeight: "800" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, flex: 1 },
-  cancelRow: { minHeight: 52, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.divider },
-  cancelText: { color: colors.textSecondary, fontSize: 14, fontWeight: "700" },
 });
 
