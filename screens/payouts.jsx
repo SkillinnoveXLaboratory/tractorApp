@@ -5,8 +5,9 @@ import { useResource } from "../lib/hooks";
 import { colors, formatDate, radius, space, type } from "../lib/theme";
 import { Badge, Button, Card, DataState, Field, Header, Icon, InlineError, Notice, Screen, Sheet, StickyFooter } from "../components/ui";
 
-// Vendors and shopkeepers add the bank account where Razorpay settles their share of online payments.
-// Full account numbers and PAN go to the server once, which passes them to Razorpay and keeps only masked copies.
+// Vendors and shopkeepers add the bank account where the payment provider (Razorpay or Cashfree, chosen by AgroTrack)
+// settles their share of online payments. Full account numbers and PAN go to the server once, which passes them to
+// the provider and keeps only masked copies. After AgroTrack switches provider, details are verified once more.
 
 const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 // Personal PAN: the 4th letter is P.
@@ -15,15 +16,15 @@ const ACCOUNT_NUMBER = /^\d{9,18}$/;
 const HOLDER = /^[A-Za-z][A-Za-z .&/-]{1,99}$/;
 const PIN = /^[1-9][0-9]{5}$/;
 
-const STATUS = {
-  pending: ["warning", "Verifying", "time-outline", "Razorpay is checking your details. This can take up to a few working days."],
+const statusInfo = (name) => ({
+  pending: ["warning", "Verifying", "time-outline", `${name} is checking your details. This can take up to a few working days.`],
   active: ["success", "Active", "checkmark-circle", "Farmers can pay you online. Your share settles straight to this account."],
-  action_required: ["danger", "Needs attention", "alert-circle", "Razorpay couldn't verify these details. Check them and save again."],
+  action_required: ["danger", "Needs attention", "alert-circle", `${name} couldn't verify these details. Check them and save again.`],
   blocked: ["danger", "Paused", "close-circle", "Payouts to this account are paused. Please contact AgroTrack support."],
-};
+});
 const titleCase = (text) => String(text || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-function validate(form) {
+function validate(form, name) {
   if (!HOLDER.test(form.accountHolder.trim())) return "Enter the account holder's name exactly as on the bank account.";
   const number = form.accountNumber.replace(/\s+/g, "");
   if (!ACCOUNT_NUMBER.test(number)) return "Enter a valid bank account number (9–18 digits).";
@@ -34,7 +35,7 @@ function validate(form) {
   if (form.city.trim().length < 2) return "Enter your town or city.";
   if (!form.state) return "Choose your state.";
   if (!PIN.test(form.postalCode.trim())) return "Enter a valid 6-digit PIN code.";
-  if (!form.consent) return "Please confirm the details and agree to receive payouts through Razorpay.";
+  if (!form.consent) return `Please confirm the details and agree to receive payouts through ${name}.`;
   return "";
 }
 
@@ -55,10 +56,24 @@ export function Payouts(p) {
     setError("");
   };
   const showForm = editing || (res.data && !account);
+  const provider = res.data?.gatewayName || "our payment partner";
+  const STATUS = statusInfo(provider);
   const status = account ? STATUS[account.status] || STATUS.pending : null;
+  // After AgroTrack switches payment provider: prefill what was saved before (never the account number or PAN).
+  const previous = res.data?.previous;
+  // Applied once, during render (React's "adjust state when props change" pattern), when the data arrives.
+  const [prefilledFrom, setPrefilledFrom] = useState(null);
+  if (previous && prefilledFrom !== previous) {
+    setPrefilledFrom(previous);
+    setForm((f) => ({
+      ...f,
+      accountHolder: f.accountHolder && f.accountHolder !== p.user?.fullName ? f.accountHolder : previous.accountHolder || f.accountHolder,
+      ifsc: f.ifsc || previous.ifsc || "", city: f.city || previous.city || "", state: f.state || previous.state || "", postalCode: f.postalCode || previous.postalCode || "",
+    }));
+  }
 
   const save = async () => {
-    const problem = validate(form);
+    const problem = validate(form, provider);
     if (problem) return setError(problem);
     setSaving(true);
     try {
@@ -119,18 +134,26 @@ export function Payouts(p) {
             </View>
             <Text style={type.title}>Receive money straight to your bank</Text>
             <Text style={[type.body, { marginTop: space.xs }]}>
-              Farmers pay in the app and Razorpay settles your share to your bank account automatically. No cash collection, no waiting.
+              Farmers pay in the app and {provider} settles your share to your bank account automatically. No cash collection, no waiting.
             </Text>
           </View>
         ) : null}
         <DataState resource={res} loadingLabel="Loading payout details…" />
 
+        {res.data && !account && previous ? (
+          <Notice
+            tone="warning"
+            icon="swap-horizontal-outline"
+            title={`Verify your bank account with ${provider}`}
+            text={`AgroTrack now takes online payments through ${provider}. Your details from ${previous.gatewayName} (${previous.accountMasked}) are filled in — enter the account number and PAN again so ${provider} can verify them. Until then farmers pay you directly.`}
+          />
+        ) : null}
         {res.data && !res.data.onlinePaymentsEnabled ? <Notice tone="warning" icon="pause-circle-outline" text="Online payments are switched off right now. Farmers pay you directly until they're back on." /> : null}
         {res.data ? (
           <Notice
             icon="pricetag-outline"
             title={pct ? `Platform fee: ${pct}% per online payment` : "No platform fee right now"}
-            text={pct ? `Example: on ₹1,000 you receive ₹${(1000 - Math.round(1000 * pct) / 100).toLocaleString("en-IN")}. Razorpay settles your share to your bank, usually within 2 working days.` : "You receive the full amount of each online payment, usually within 2 working days."}
+            text={pct ? `Example: on ₹1,000 you receive ₹${(1000 - Math.round(1000 * pct) / 100).toLocaleString("en-IN")}. ${provider} settles your share to your bank, usually within 2 working days.` : "You receive the full amount of each online payment, usually within 2 working days."}
           />
         ) : null}
 
@@ -193,13 +216,13 @@ export function Payouts(p) {
             >
               <Icon name={form.consent ? "checkbox" : "square-outline"} size={22} color={form.consent ? colors.primary : colors.subtle} />
               <Text style={[type.meta, { flex: 1, color: colors.textSecondary }]}>
-                These details are mine and correct. I agree to receive payouts through Razorpay and that AgroTrack keeps its platform fee from each online payment.
+                These details are mine and correct. I agree to receive payouts through {provider} and that AgroTrack keeps its platform fee from each online payment.
               </Text>
             </Pressable>
             <InlineError message={error} />
             <View style={styles.secure}>
               <Icon name="lock-closed" size={14} color={colors.success} />
-              <Text style={[type.meta, { flex: 1 }]}>Sent securely to Razorpay. AgroTrack never shows or stores your full account number or PAN.</Text>
+              <Text style={[type.meta, { flex: 1 }]}>Sent securely to {provider}. AgroTrack never shows or stores your full account number or PAN.</Text>
             </View>
           </>
         ) : null}

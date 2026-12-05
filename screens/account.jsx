@@ -618,8 +618,9 @@ const PREMIUM_PITCH = {
 };
 const daysLeft = (date) => Math.max(0, Math.ceil((new Date(date).getTime() - Date.now()) / 86400000));
 
-// Premium for vendors and shopkeepers. Plans and prices come from the server; payment runs on Razorpay Checkout
-// in an in-app browser tab, and the server confirms it with Razorpay before unlocking anything.
+// Premium for vendors and shopkeepers. Plans and prices come from the server; payment runs on the provider's checkout
+// (Razorpay or Cashfree, chosen by AgroTrack) in an in-app browser tab, and the server confirms it with that provider
+// before unlocking anything.
 export function Subscription(p) {
   const role = p.user?.role;
   const res = useResource(p.token, async () => {
@@ -652,7 +653,7 @@ export function Subscription(p) {
       const returnUrl = Linking.createURL("subscription");
       const checkout = await apiRequest("/subscription/checkout", { method: "POST", token: p.token, body: { plan: chosen.id, returnUrl } });
       await openCheckout(checkout.checkoutUrl, returnUrl);
-      // Never trust the phone: the server asks Razorpay.
+      // Never trust the phone: the server asks the payment provider.
       const result = await confirmWithServer(() => apiRequest("/subscription/verify", { method: "POST", token: p.token, body: { orderId: checkout.orderId } }));
       if (result.access) p.setAccess?.(result.access);
       p.notify(result.status === "created" ? "Payment not completed. If money was taken, Premium unlocks automatically in a few minutes." : result.message, 4500);
@@ -753,9 +754,9 @@ export function Subscription(p) {
 
         <View style={styles.trustRow}>
           <Icon name="shield-checkmark-outline" size={16} color={colors.muted} />
-          <Text style={[type.meta, { flex: 1 }]}>Secure payment by Razorpay · UPI, cards, net banking and wallets</Text>
+          <Text style={[type.meta, { flex: 1 }]}>Secure payment by {res.data?.gatewayName || "our payment partner"} · UPI, cards, net banking and wallets</Text>
         </View>
-        {res.data?.sandbox ? <Notice tone="warning" icon="flask-outline" title="Test mode" text="Payments use Razorpay's test mode. No real money is charged." style={{ marginTop: space.sm }} /> : null}
+        {res.data?.sandbox ? <Notice tone="warning" icon="flask-outline" title="Test mode" text={`Payments use ${res.data?.gatewayName || "the payment partner"}'s test mode. No real money is charged.`} style={{ marginTop: space.sm }} /> : null}
 
         {res.data?.payments?.length ? (
           <>

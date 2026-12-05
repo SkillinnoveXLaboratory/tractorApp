@@ -252,6 +252,8 @@ export default function App() {
     return shell(
       <SafeAreaView style={styles.root}>
         <StatusBar style="dark" />
+        {/* Inner view so absolute footers (StickyFooter) sit above the phone's navigation bar, not in the safe-area padding. */}
+        <View style={styles.flex}>
         {registering === "payouts" ? (
           // Sign-up step 2 for vendors and shopkeepers: where online payments are settled (skippable).
           <Payouts
@@ -292,6 +294,7 @@ export default function App() {
           />
         )}
         <Toast message={toast} />
+        </View>
       </SafeAreaView>,
     );
 
@@ -418,5 +421,6 @@ const styles = StyleSheet.create({
   // White behind the phone's status bar and gesture area so they blend with headers and the tab bar.
   shell: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.surface },
+  flex: { flex: 1 },
   app: { flex: 1, backgroundColor: colors.background },
 });
